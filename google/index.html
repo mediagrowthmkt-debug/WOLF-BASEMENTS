@@ -958,7 +958,7 @@
                         <input type="hidden" name="plataforma" value="GOOGLE">
                         <input type="hidden" name="project_type" value="Basement Remodeling">
                         <div class="wolf-hp-field" aria-hidden="true">
-                            <label>Company Website <input type="text" name="company_website" tabindex="-1" autocomplete="off"></label>
+                            <label>Leave this field empty <input type="text" name="hp_field_b2" tabindex="-1" autocomplete="one-time-code" value=""></label>
                         </div>
                         <div class="form-group">
                             <label for="name">Full Name</label>
@@ -1281,9 +1281,12 @@
                 event.preventDefault();
                 const form = event.target;
                 const elapsed = Date.now() - Number(form.dataset.loadedAt || Date.now());
-                const honeypot = form.querySelector('[name="company_website"]');
-                if (honeypot && honeypot.value.trim()) return;
+                const blocked = function(reason) { console.warn("Form not sent:", reason); track("basement_submit_blocked", { reason: reason, page_name: "Basement Remodeling | Wolf Carpenters" }); };
+                const honeypot = form.querySelector('[name="hp_field_b2"]');
+                const hpValue = honeypot ? honeypot.value.trim() : "";
+                if (hpValue) track("basement_submit_blocked", { reason: "honeypot_filled_sent_anyway", page_name: "Basement Remodeling | Wolf Carpenters" });
                 if (elapsed < 4000) {
+                    blocked("too_fast");
                     alert("Please take a moment to complete the form before submitting.");
                     return;
                 }
@@ -1301,7 +1304,8 @@
                 } catch (err) {
                     button.disabled = false;
                     button.textContent = originalText;
-                    alert("Please complete the human verification before submitting.");
+                    blocked("recaptcha_missing");
+                    alert("Please check the box \"I'm not a robot\" before submitting.");
                     return;
                 }
 
@@ -1322,7 +1326,7 @@
                     human_validation_method: humanMethod,
                     manual_human_check: humanMethod === "manual_checkbox_fallback",
                     form_elapsed_ms: elapsed,
-                    honeypot: "",
+                    honeypot: hpValue,
                     project_goal: data.get("project_goal") || ""
                 };
                 const attribution = window.wolfAttribution ? window.wolfAttribution() : {};
@@ -1367,6 +1371,7 @@
                     window.setTimeout(goThankYou, 1500);
                 } catch (err) {
                     console.error("Webhook error:", err);
+                    blocked("webhook_error_" + String(err && err.message || err).slice(0, 60));
                     button.disabled = false;
                     button.textContent = originalText;
                     alert("Something went wrong. Please try again or call us directly.");
