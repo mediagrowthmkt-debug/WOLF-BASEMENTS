@@ -1328,6 +1328,8 @@
                     manual_human_check: humanMethod === "manual_checkbox_fallback",
                     form_elapsed_ms: elapsed,
                     honeypot: hpValue,
+                    mg_home_project: window.mgHomeProject || "not_asked",
+                    mg_spam_flag: hpValue ? "honeypot" : "",
                     project_goal: data.get("project_goal") || ""
                 };
                 const attribution = window.wolfAttribution ? window.wolfAttribution() : {};
@@ -1424,6 +1426,68 @@
             initHumanChecks();
             track("page_view_basement_google", { page_name: "Basement Remodeling | Wolf Carpenters" });
         })();
+    </script>
+    <script>
+    (function () {
+        var form = document.querySelector('.wolf-lead-form');
+        if (!form) return;
+        var OPTS = [['own_home', "Yes, it's for my home"], ['business_rental', 'A business or rental property']];
+        var home = '';
+        Object.defineProperty(window, 'mgHomeProject', { get: function () { return home; } });
+        var st = document.createElement('style');
+        st.textContent = '.mgw-prog span{display:block;font-size:.8rem;font-weight:600;color:#1a1a1a;opacity:.75;margin-bottom:6px}' +
+            '.mgw-bar{height:6px;border-radius:4px;background:rgba(0,0,0,.12);overflow:hidden;margin-bottom:16px}.mgw-bar i{display:block;height:100%;width:0;background:#D4A62A;transition:width .25s}' +
+            '.mgw-q{font-size:1.05rem;font-weight:700;margin:0 0 12px;color:#1a1a1a}' +
+            '.mgw-choice{display:block;width:100%;text-align:left;padding:15px 16px;margin:0 0 10px;border:2px solid #D4A62A;border-radius:8px;background:#fff;color:#1a1a1a;font-weight:600;font-size:1rem;font-family:inherit;cursor:pointer}' +
+            '.mgw-choice:hover,.mgw-choice:focus{background:#D4A62A;outline:none}' +
+            '.mgw-nav{display:flex;gap:10px;margin:6px 0 10px}.mgw-nav button{flex:1;padding:14px;border-radius:6px;font-weight:700;font-size:1rem;font-family:inherit;cursor:pointer}' +
+            '.mgw-back{background:transparent;border:2px solid rgba(0,0,0,.25);color:#1a1a1a}.mgw-next{background:#D4A62A;border:2px solid #D4A62A;color:#1a1a1a}' +
+            '.mgw-msg{display:none;margin:8px 0;font-size:.9rem;color:#b3261e;font-weight:600}.mgw-msg.on{display:block}.mgw-hide{display:none!important}';
+        document.head.appendChild(st);
+        var groups = [].slice.call(form.children).filter(function (c) { return c.classList.contains('form-group'); });
+        var rest = [].slice.call(form.children).filter(function (c) { return c.classList.contains('human-check') || c.type === 'submit'; });
+        var contact = function (g) { return !!g.querySelector('#name,#email,#phone'); };
+        var ordered = groups.filter(function (g) { return !contact(g); }).concat(groups.filter(contact));
+        var submit = form.querySelector('button[type="submit"]');
+        var prog = document.createElement('div'); prog.className = 'mgw-prog'; prog.innerHTML = '<span></span><div class="mgw-bar"><i></i></div>';
+        var gate = document.createElement('div');
+        gate.innerHTML = '<p class="mgw-q">Is this for your own home project?</p>';
+        var msg = document.createElement('p'); msg.className = 'mgw-msg'; msg.setAttribute('role', 'alert');
+        var nav = document.createElement('div'); nav.className = 'mgw-nav';
+        nav.innerHTML = '<button type="button" class="mgw-back">Back</button><button type="button" class="mgw-next">Next</button>';
+        form.insertBefore(prog, form.firstChild); form.insertBefore(gate, prog.nextSibling);
+        form.insertBefore(msg, submit); form.insertBefore(nav, submit);
+        var total = ordered.length + 1, cur = 0;
+        OPTS.forEach(function (o) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'mgw-choice'; b.dataset.v = o[0]; b.textContent = o[1];
+            b.addEventListener('click', function () { home = o[0]; go(1); }); gate.appendChild(b);
+        });
+        function show(m) { msg.textContent = m || ''; msg.classList.toggle('on', !!m); }
+        function go(n) {
+            cur = Math.max(0, Math.min(total - 1, n)); show('');
+            gate.classList.toggle('mgw-hide', cur !== 0);
+            ordered.forEach(function (g, i) { g.classList.toggle('mgw-hide', cur !== i + 1); });
+            var last = cur === total - 1;
+            rest.forEach(function (r) { r.classList.toggle('mgw-hide', !last); });
+            nav.classList.toggle('mgw-hide', cur === 0);
+            nav.querySelector('.mgw-next').classList.toggle('mgw-hide', last);
+            prog.querySelector('span').textContent = 'Step ' + (cur + 1) + ' of ' + total;
+            prog.querySelector('i').style.width = Math.round(((cur + 1) / total) * 100) + '%';
+        }
+        function valid() {
+            var els = ordered[cur - 1].querySelectorAll('input,select');
+            for (var i = 0; i < els.length; i++) if (!els[i].checkValidity()) { els[i].reportValidity(); show('Please complete this step to continue.'); return false; }
+            return true;
+        }
+        nav.querySelector('.mgw-next').addEventListener('click', function () { if (valid()) go(cur + 1); });
+        nav.querySelector('.mgw-back').addEventListener('click', function () { go(cur - 1); });
+        form.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.target.tagName === 'BUTTON') return;
+            if (cur < total - 1) { e.preventDefault(); if (cur > 0 && valid()) go(cur + 1); }
+        });
+        form.addEventListener('submit', function (e) { if (!home) { e.preventDefault(); e.stopImmediatePropagation(); go(0); } }, true);
+        go(0);
+    })();
     </script>
 </body>
 </html>
